@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kích hoạt phần mềm</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; padding: 0; }
+        .header { background: #888; color: white; padding: 5px; font-size: 14px; }
+        .btn-font { background: red; color: yellow; border: none; padding: 10px; cursor: pointer; margin: 10px; }
+        .container { padding: 15px; line-height: 1.6; }
+        .id-text { color: red; font-weight: bold; font-size: 18px; }
+        .input-group { margin-top: 15px; display: flex; gap: 5px; }
+        input { border: 1px solid #ccc; padding: 10px; flex: 1; }
+        button.activate { padding: 10px 20px; cursor: pointer; }
+        #status { font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">Vu.Nguyen - 0383.445.361</div>
+    <button class="btn-font">Cài đặt cỡ chữ.</button>
+
+    <div class="container">
+        <div id="trial-msg">
+            Thời gian thử nghiệm phần mềm đã hết. Vui lòng liên hệ tác giả Vu.Nguyen - 0383.445.361 để sử dụng tiếp.
+        </div>
+        <p>Số ID của bạn là : <span id="my-id" class="id-text">Đang tạo...</span></p>
+        
+        <div id="activation-zone">
+            <div class="input-group">
+                <input type="text" id="license-key" placeholder="Nhập mã kích hoạt vào đây">
+                <button class="activate" onclick="checkActivation()">Kích hoạt.</button>
+            </div>
+            <div id="status"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            databaseURL: "https://mophong-c1651-default-rtdb.firebaseio.com/"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let currentID = localStorage.getItem('user_id');
+
+        // 1. Khởi tạo ID
+        async function initSystem() {
+            if (!currentID) {
+                // Tạo ID mới nếu chưa có
+                const now = new Date();
+                const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+                const randomPart = Math.floor(100 + Math.random() * 900); // 100-999
+                currentID = dateStr + randomPart;
+                
+                localStorage.setItem('user_id', currentID);
+                
+                // Ghi lên Firebase: Key là ID, Value mặc định là "pending"
+                await set(ref(db, 'users/' + currentID), "pending");
+            }
+            
+            document.getElementById('my-id').innerText = currentID;
+            checkStatusOnLoad();
+        }
+
+        // 2. Kiểm tra trạng thái khi mở trang
+        async function checkStatusOnLoad() {
+            const snapshot = await get(ref(db, 'users/' + currentID));
+            if (snapshot.exists() && snapshot.val() === currentID) {
+                showSuccess();
+            }
+        }
+
+        // 3. Hàm xử lý khi bấm nút Kích hoạt
+        window.checkActivation = async function() {
+            const inputKey = document.getElementById('license-key').value;
+            const statusDiv = document.getElementById('status');
+
+            // So sánh input với ID (Theo logic của bạn: Value của key đó phải bằng chính ID)
+            if (inputKey === currentID) {
+                // Lưu lên Firebase để lần sau vào không phải nhập lại
+                await set(ref(db, 'users/' + currentID), currentID);
+                showSuccess();
+            } else {
+                statusDiv.innerText = "Mã kích hoạt không đúng!";
+                statusDiv.style.color = "red";
+            }
+        }
+
+        function showSuccess() {
+            document.getElementById('trial-msg').innerHTML = "<h2 style='color:green'>PHẦN MỀM ĐÃ KÍCH HOẠT THÀNH CÔNG!</h2>";
+            document.getElementById('activation-zone').style.display = "none";
+        }
+
+        initSystem();
+    </script>
+</body>
+</html>
